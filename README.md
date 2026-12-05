@@ -91,11 +91,16 @@ python -m http.server 4173
 # 访问 http://localhost:4173/ （自动跳转至 /demo/）
 ```
 
-### Docker 一键部署
+### Podman / Docker 一键部署
 
-仓库根目录已内置 [Dockerfile](./Dockerfile) 与 [nginx.conf](./nginx.conf)：
+仓库根目录已内置 [Dockerfile](./Dockerfile)（已使用完整镜像名 `docker.io/library/nginx:alpine`，兼容无 Root Podman）与 [nginx.conf](./nginx.conf)：
 
 ```bash
+# Podman（推荐 rootless 映射非特权端口，例如 8080 -> 80）
+podman build -t luminamd .
+podman run -d --name luminamd -p 8080:80 --restart=always luminamd
+
+# Docker
 docker build -t luminamd .
 docker run -d --name luminamd -p 8080:80 --restart always luminamd
 ```
