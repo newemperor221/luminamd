@@ -1,0 +1,37 @@
+{
+  "name": "luminamd",
+  "version": "1.0.0",
+  "description": "A lightweight, ultra-polished modern tech-doc Markdown rendering engine with zero-flicker AI streaming, rich media (KaTeX, Mermaid, deluxe code blocks), extended syntax, and high-fidelity export.",
+  "type": "module",
+  "main": "./src/index.js",
+  "module": "./src/index.js",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./src/index.js"
+    },
+    "./styles": "./src/styles/lumina-md.css",
+    "./styles/tokens": "./src/styles/tokens.css",
+    "./styles/lumina-md.css": "./src/styles/lumina-md.css",
+    "./styles/tokens.css": "./src/styles/tokens.css",
+    "./streaming": "./src/core/streaming.js",
+    "./exporter": "./src/core/exporter.js"
+  },
+  "files": [
+    "src",
+    "types",
+    "README.md"
+  ],
+  "keywords": [
+    "markdown",
+    "markdown-engine",
+    "streaming-markdown",
+    "ai-chat",
+    "katex",
+    "mermaid",
+    "typography",
+    "design-system"
+  ],
+  "license": "MIT"
+}

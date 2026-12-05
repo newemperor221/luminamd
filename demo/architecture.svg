@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="300" viewBox="0 0 840 300">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="55%" stop-color="#1e1b4b" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#a855f7" />
+    </linearGradient>
+  </defs>
+  <rect width="840" height="300" rx="18" fill="url(#bg)" />
+  <circle cx="740" cy="60" r="110" fill="#6366f1" opacity="0.14" />
+  <circle cx="120" cy="260" r="130" fill="#06b6d4" opacity="0.12" />
+  <text x="44" y="56" fill="#94a3b8" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="600" letter-spacing="2">LUMINAMD ARCHITECTURE</text>
+  <text x="44" y="88" fill="#f8fafc" font-family="Inter,PingFang SC,Microsoft YaHei,sans-serif" font-size="24" font-weight="700">四层模块化渲染架构</text>
+  <g transform="translate(44,122)">
+    <rect width="174" height="126" rx="12" fill="rgba(255,255,255,0.06)" stroke="rgba(129,140,248,0.45)" />
+    <rect x="16" y="18" width="34" height="6" rx="3" fill="url(#acc)" />
+    <text x="16" y="52" fill="#ffffff" font-family="Inter,PingFang SC,Microsoft YaHei,sans-serif" font-size="15" font-weight="650">01 解析内核</text>
+    <text x="16" y="78" fill="#cbd5e1" font-family="Inter,PingFang SC,Microsoft YaHei,sans-serif" font-size="12">GFM + 扩展容器</text>
+    <text x="16" y="98" fill="#94a3b8" font-family="Inter,PingFang SC,Microsoft YaHei,sans-serif" font-size="12">同步高亮 + 脚注</text>
+  </g>
+  <g transform="translate(236,122)">
+    <rect width="174" height="126" rx="12" fill="rgba(255,255,255,0.06)" stroke="rgba(52,211,153,0.45)" />
+    <rect x="16" y="18" width="34" height="6" rx="3" fill="#34d399" />
+    <text x="16" y="52" fill="#ffffff" font-family="Inter,PingFang SC,Microsoft YaHei,sans-serif" font-size="15" font-weight="650">02 流式引擎</text>
+    <text x="16" y="78" fill="#cbd5e1" font-family="Inter,PingFang SC,Microsoft YaHei,sans-serif" font-size="12">块级哈希复用</text>
+    <text x="16" y="98" fill="#94a3b8" font-family="Inter,PingFang SC,Microsoft YaHei,sans-serif" font-size="12">未闭合语法自愈</text>
+  </g>
+  <g transform="translate(428,122)">
+    <rect width="174" height="126" rx="12" fill="rgba(255,255,255,0.06)" stroke="rgba(56,189,248,0.45)" />
+    <rect x="16" y="18" width="34" height="6" rx="3" fill="#38bdf8" />
+    <text x="16" y="52" fill="#ffffff" font-family="Inter,PingFang SC,Microsoft YaHei,sans-serif" font-size="15" font-weight="650">03 设计系统</text>
+    <text x="16" y="78" fill="#cbd5e1" font-family="Inter,PingFang SC,Microsoft YaHei,sans-serif" font-size="12">Stripe / Linear 风格</text>
+    <text x="16" y="98" fill="#94a3b8" font-family="Inter,PingFang SC,Microsoft YaHei,sans-serif" font-size="12">TOC + 灯箱 + 弹窗</text>
+  </g>
+  <g transform="translate(620,122)">
+    <rect width="176" height="126" rx="12" fill="rgba(255,255,255,0.06)" stroke="rgba(251,191,36,0.45)" />
+    <rect x="16" y="18" width="34" height="6" rx="3" fill="#fbbf24" />
+    <text x="16" y="52" fill="#ffffff" font-family="Inter,PingFang SC,Microsoft YaHei,sans-serif" font-size="15" font-weight="650">04 导出引擎</text>
+    <text x="16" y="78" fill="#cbd5e1" font-family="Inter,PingFang SC,Microsoft YaHei,sans-serif" font-size="12">独立 HTML / PDF</text>
+    <text x="16" y="98" fill="#94a3b8" font-family="Inter,PingFang SC,Microsoft YaHei,sans-serif" font-size="12">2x Retina 高清长图</text>
+  </g>
+</svg>

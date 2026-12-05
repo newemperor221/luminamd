@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>LuminaMD Automated Test Suite</title>
+  <link rel="stylesheet" href="../src/styles/lumina-md.css" />
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 32px auto; padding: 0 20px; color: #0f172a; }
+    .summary { padding: 14px 18px; border-radius: 10px; font-weight: 600; margin-bottom: 18px; }
+    .summary.pass { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .summary.fail { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+    .case { padding: 8px 12px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 14px; }
+    .ok { color: #059669; font-weight: 600; }
+    .err { color: #dc2626; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>LuminaMD Core Unit Tests</h1>
+  <div id="summary" class="summary">Running tests…</div>
+  <div id="results"></div>
+  <div id="sandbox" style="position:fixed;left:-9999px;width:720px;"></div>
+
+  <script type="module">
+    import LuminaMD, {
+      parseMarkdown,
+      healIncompleteMarkdown,
+      splitTopLevelBlocks,
+      extractHeadings,
+      exportToHtml,
+    } from '../src/index.js';
+
+    const resultsEl = document.getElementById('results');
+    const summaryEl = document.getElementById('summary');
+    const sandboxEl = document.getElementById('sandbox');
+    const cases = [];
+
+    async function test(name, fn) {
+      try {
+        await fn();
+        cases.push({ name, pass: true });
+      } catch (e) {
+        cases.push({ name, pass: false, error: e.message || String(e) });
+      }
+    }
+
+    function assert(cond, msg) {
+      if (!cond) throw new Error(msg || 'Assertion failed');
+    }
+
+    await test('Headings + CJK slugs + explicit {#id}', () => {
+      const res = parseMarkdown('# 中文标题\n\n## 子标题 {#custom-id}');
+      assert(res.headings.length === 2, 'Should extract 2 headings');
+      assert(res.headings[0].id === '中文标题', `Unexpected slug: ${res.headings[0].id}`);
+      assert(res.headings[1].id === 'custom-id', 'Should respect explicit id');
+    });
+
+    await test('XSS URL sanitization blocks javascript: links', () => {
+      const res = parseMarkdown('[click](javascript:alert(1))');
+      assert(!res.html.includes('javascript:'), 'javascript: URL must be neutralized');
+      assert(res.html.includes('#unsafe-url'), 'Should replace with #unsafe-url');
+    });
+
+    await test('Inline math vs currency disambiguation', () => {
+      const res = parseMarkdown('Price is $19.99 and $299, formula is $E=mc^2$.');
+      assert(res.html.includes('data-math-raw="E=mc^2"'), 'Should parse valid inline math');
+      assert(!res.html.includes('data-math-raw="19.99'), 'Should not treat currency as math');
+    });
+
+    await test('Code block metadata: title, line highlights, diff magic markers', () => {
+      const md = '```ts title="demo.ts" {2}\nconst a = 1;\nconst b = 2;\nconst c = 3; // [!code ++]\nconst d = 4; // [!code --]\n```';
+      const res = parseMarkdown(md);
+      assert(res.html.includes('demo.ts'), 'Should render filename badge');
+      assert(res.html.includes('is-highlighted'), 'Should highlight line 2');
+      assert(res.html.includes('is-diff-add'), 'Should mark diff add');
+      assert(res.html.includes('is-diff-remove'), 'Should mark diff remove');
+    });
+
+    await test('Extended syntax: Tabs, Details, Callouts, Badges, Kbd, Mark, Progress', () => {
+      const md = [
+        '::::tabs{group="g1"}',
+        '@tab One',
+        'Hello ==marked== ++ins++ [[Cmd]] ::badge[OK]{type=success}',
+        '@tab Two',
+        'Panel 2',
+        '::::',
+        '',
+        ':::details More Info',
+        'Hidden content',
+        ':::',
+        '',
+        '> [!TIP] Pro Tip',
+        '> Fast rendering',
+        '',
+        '::progress[75%]{label="Build"}',
+      ].join('\n');
+      const res = parseMarkdown(md);
+      assert(res.html.includes('data-tab-group="g1"'), 'Tabs missing');
+      assert(res.html.includes('lmd-mark'), 'Mark missing');
+      assert(res.html.includes('lmd-ins'), 'Ins missing');
+      assert(res.html.includes('lmd-kbd'), 'Kbd missing');
+      assert(res.html.includes('lmd-badge-success'), 'Badge missing');
+      assert(res.html.includes('lmd-details'), 'Details missing');
+      assert(res.html.includes('lmd-callout-tip'), 'Callout missing');
+      assert(res.html.includes('width:75%'), 'Progress bar missing');
+    });
+
+    await test('GFM Task List calculates completion progress automatically', () => {
+      const res = parseMarkdown('- [x] One\n- [x] Two\n- [ ] Three\n- [ ] Four');
+      assert(res.html.includes('lmd-task-progress'), 'Task progress bar missing');
+      assert(res.html.includes('2 / 4'), 'Task count mismatch');
+      assert(res.html.includes('50%'), 'Task percentage mismatch');
+    });
+
+    await test('Footnotes collect definitions and embed popover payload', () => {
+      const res = parseMarkdown('Hello[^a].\n\n[^a]: Footnote **body**.');
+      assert(res.footnotes.length === 1, 'Footnote should be collected');
+      assert(res.html.includes('data-fn-html='), 'Popover payload missing');
+      assert(res.html.includes('lmd-footnotes'), 'Footnotes footer missing');
+    });
+
+    await test('Streaming syntax healer auto-closes open fence, bold, and partial link', () => {
+      const healedFence = healIncompleteMarkdown('```mermaid\ngraph TD\nA-->B');
+      assert(healedFence.includes('<!--LMD_STREAMING_FENCE_END-->'), 'Unclosed fence must get streaming sentinel');
+      const healedInline = healIncompleteMarkdown('This is **streaming and [link](https://exam');
+      assert(healedInline.endsWith('**'), 'Unclosed bold should auto-close');
+      assert(!healedInline.includes('(https://exam'), 'Incomplete link URL should be hidden cleanly');
+    });
+
+    await test('StreamRenderer zero-flicker DOM node reuse on completed blocks', async () => {
+      const engine = new LuminaMD({ katex: { autoLoad: false }, mermaid: { autoLoad: false } });
+      const stream = engine.createStream(sandboxEl);
+      stream.setText('# Title\n\nFirst paragraph.\n\nSecond start', true);
+      await stream.flush(false);
+      const firstBlockNode = sandboxEl.children[0];
+      const secondBlockNode = sandboxEl.children[1];
+
+      stream.setText('# Title\n\nFirst paragraph.\n\nSecond start continued with more tokens!', true);
+      await stream.flush(false);
+
+      assert(sandboxEl.children[0] === firstBlockNode, 'Completed block 0 DOM node must be reused without recreation');
+      assert(sandboxEl.children[1] === secondBlockNode, 'Completed block 1 DOM node must be reused without recreation');
+      await stream.finish();
+    });
+
+    await test('Balanced parentheses in image & link URLs (e.g. Wikipedia & SVG data URIs)', () => {
+      const md = '[Wiki](https://en.wikipedia.org/wiki/Markdown_(markup))\n\n![Arch](data:image/svg+xml;utf8,<svg%20fill="url(%23bg)"></svg>)';
+      const res = parseMarkdown(md);
+      assert(res.html.includes('href="https://en.wikipedia.org/wiki/Markdown_(markup)"'), 'Balanced link URL failed');
+      assert(res.html.includes('<figure class="lmd-figure">'), 'Standalone SVG image should upgrade to figure');
+      assert(!res.html.includes('</svg>)</p>'), 'Trailing SVG markup must not leak outside img tag');
+    });
+
+    await test('Security: data:image/svg+xml blocked in <a> links while allowed in <img>', () => {
+      const md = '[xss](data:image/svg+xml,<svg/onload=alert(1)>) and ![ok](data:image/svg+xml;utf8,<svg></svg>)';
+      const res = parseMarkdown(md);
+      assert(res.html.includes('href="#unsafe-url"'), 'data:image/svg+xml must be blocked in <a> href');
+      assert(!res.html.includes('href="data:'), 'No data: URI may ever appear in <a> href');
+      assert(res.html.includes('src="data:image/svg+xml;utf8,'), 'Safe data:image/* should remain allowed in <img>');
+    });
+
+    await test('Security: cyclic / self-referencing footnotes do not stack-overflow', () => {
+      const md = 'Ref[^a].\n\n[^a]: Points to [^b]\n[^b]: Loops back to [^a]';
+      const res = parseMarkdown(md);
+      assert(res.footnotes.length === 2, 'Both footnotes should be recorded safely');
+      assert(res.html.includes('lmd-fn-cycle'), 'Cycle guard marker should appear instead of crashing');
+    });
+
+    await test('Security: huge code line highlight range {1-999999999} completes instantly', () => {
+      const t0 = performance.now();
+      const res = parseMarkdown('```js {1-999999999}\nconst x = 1;\n```');
+      const elapsed = performance.now() - t0;
+      assert(elapsed < 100, `Expected fast completion, took ${elapsed.toFixed(1)}ms`);
+      assert(res.html.includes('is-highlighted'), 'Line 1 should still be highlighted');
+    });
+
+    await test('Security: linear O(n) link parser resists ReDoS on unclosed long paren URL', () => {
+      const evil = '[x](https://' + 'a'.repeat(12000) + '(';
+      const t0 = performance.now();
+      parseMarkdown(evil);
+      const elapsed = performance.now() - t0;
+      assert(elapsed < 80, `ReDoS suspected: took ${elapsed.toFixed(1)}ms`);
+    });
+
+    await test('Highlighter: multi-line /* comments */ and template strings span across lines', () => {
+      const md = '```js\n/* line 1\n   line 2 */\nconst s = `hello\nworld`;\n```';
+      const res = parseMarkdown(md);
+      const commentSpans = (res.html.match(/lmd-tok-comment/g) || []).length;
+      const stringSpans = (res.html.match(/lmd-tok-string/g) || []).length;
+      assert(commentSpans >= 2, `Expected comment span on both lines, got ${commentSpans}`);
+      assert(stringSpans >= 2, `Expected template string span on both lines, got ${stringSpans}`);
+    });
+
+    await test('CommonMark HR rejects mixed "- * _" while accepting "---"', () => {
+      const mixed = parseMarkdown('- * _');
+      const valid = parseMarkdown('---');
+      assert(!mixed.html.includes('<hr'), 'Mixed "- * _" should not render as <hr>');
+      assert(valid.html.includes('<hr class="lmd-hr"'), '"---" should render as <hr>');
+    });
+
+    await test('StreamRenderer refreshes earlier footnote citation when definition arrives at end', async () => {
+      const engine = new LuminaMD({ katex: { autoLoad: false }, mermaid: { autoLoad: false } });
+      const stream = engine.createStream(sandboxEl);
+      stream.setText('Unrelated block.\n\nCite here[^late].\n\nMiddle block', true);
+      await stream.flush(false);
+      const unrelatedNode = sandboxEl.children[0];
+      assert(!sandboxEl.innerHTML.includes('lmd-fn-trigger'), 'Before definition arrives, trigger should not exist');
+
+      stream.setText('Unrelated block.\n\nCite here[^late].\n\nMiddle block\n\n[^late]: Arrived at EOF!', false);
+      await stream.finish();
+      assert(sandboxEl.children[0] === unrelatedNode, 'Unrelated block 0 must remain untouched');
+      assert(sandboxEl.innerHTML.includes('lmd-fn-trigger'), 'Deferred footnote citation should upgrade on arrival');
+      assert(sandboxEl.innerHTML.includes('Arrived at EOF!'), 'Footnotes footer should render deferred definition');
+    });
+
+    await test('A11y: Space key toggles interactive task checkbox and updates progress bar', async () => {
+      const engine = new LuminaMD({ katex: { autoLoad: false }, mermaid: { autoLoad: false } });
+      await engine.mount(sandboxEl, '- [x] Done\n- [ ] Todo');
+      const unchecked = sandboxEl.querySelector('.lmd-checkbox:not(.is-checked)');
+      assert(Boolean(unchecked), 'Should find unchecked checkbox');
+      unchecked.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+      assert(unchecked.classList.contains('is-checked'), 'Space key should toggle checkbox');
+      assert(sandboxEl.innerHTML.includes('100%'), 'Progress bar should update to 100%');
+    });
+
+    await test('HTML Export produces complete standalone document', async () => {
+      const engine = new LuminaMD({ katex: { autoLoad: false }, mermaid: { autoLoad: false } });
+      await engine.mount(sandboxEl, '# Export Title\n\nHello **LuminaMD**');
+      const html = exportToHtml(sandboxEl, { title: 'Test Export', download: false });
+      assert(html.includes('<!DOCTYPE html>'), 'Missing doctype');
+      assert(html.includes('<title>Test Export</title>'), 'Missing title');
+      assert(html.includes('Export Title'), 'Missing body content');
+    });
+
+    const passed = cases.filter((c) => c.pass).length;
+    const failed = cases.length - passed;
+    summaryEl.textContent = `${passed} / ${cases.length} tests passed` + (failed ? ` (${failed} failed)` : ' — ALL PASS');
+    summaryEl.className = `summary ${failed === 0 ? 'pass' : 'fail'}`;
+    resultsEl.innerHTML = cases
+      .map(
+        (c) =>
+          `<div class="case"><span>${c.name}</span><span class="${c.pass ? 'ok' : 'err'}">${
+            c.pass ? 'PASS' : 'FAIL: ' + c.error
+          }</span></div>`
+      )
+      .join('');
+    window.__LMD_TEST_RESULT__ = { passed, failed, total: cases.length, cases };
+  </script>
+</body>
+</html>
